@@ -1,4 +1,4 @@
-  class PhonaroApp { // Export der Klasse PhonaroApp als ES-Modul
+class PhonaroApp { // Export der Klasse PhonaroApp als ES-Modul
   constructor(store, bilder) { // Konstruktor der Klasse, nimmt eine Store-Instanz entgegen
     this.store = store; // Speichert die Store-Instanz als Eigenschaft der App
     this.tab = 'lernen'; // Setzt den initialen aktiven Reiter auf 'lernen'
@@ -77,6 +77,23 @@ handleAnswer(isCorrect) {
   this.render();
 }
 
+  // Durch die fälligen Fragen blättern, ohne etwas zu bewerten (Fach und Fälligkeit bleiben unberührt)
+  blaettern(schritt) {
+    if (this.queue.length < 2) return;
+    if (schritt > 0) this.queue.push(this.queue.shift());
+    else this.queue.unshift(this.queue.pop());
+    this.shown = false;
+    this.render();
+  }
+
+  // Eine bestimmte Frage aus der Warteschlange nach vorn holen (Reihenfolge bleibt als Ring erhalten)
+  waehle(i) {
+    if (!(i > 0 && i < this.queue.length)) return;
+    this.queue = this.queue.slice(i).concat(this.queue.slice(0, i));
+    this.shown = false;
+    this.render();
+  }
+
   bindGlobalKeys() { // Methode zum Registrieren globaler Tastatur-Eventlistener
     document.addEventListener('keydown', e => { // Fügt dem Dokument einen Listener für Tastendrücke hinzu
       if ( // Beginn der Bedingungsprüfung, wann Tastenkombinationen ignoriert werden sollen
@@ -95,6 +112,12 @@ handleAnswer(isCorrect) {
         this.handleAnswer(true); // Verarbeitet die Antwort als korrekt
       } else if (this.shown && e.key === '2') { // Wenn Antwort sichtbar ist und Taste '2' (Nicht gewusst) gedrückt wird
         this.handleAnswer(false); // Verarbeitet die Antwort als nicht korrekt
+      } else if (e.key === 'ArrowRight') { // Pfeiltasten: durch die Fragen blättern
+        e.preventDefault();
+        this.blaettern(1);
+      } else if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        this.blaettern(-1);
       } // Ende der Tastatur-Weiche
     }); // Ende des Event-Listeners
   } // Ende der bindGlobalKeys-Methode
@@ -147,7 +170,12 @@ handleAnswer(isCorrect) {
           ${this.shown // Bedingte Anzeige der Buttons je nach Aufdeckungsstatus
             ? `<button class="btn no" id="bn">Nicht gewusst (2)</button><button class="btn ok" id="by">Gewusst (1)</button>${card.seite ? `<button class="btn" id="bk">Im Skript nachschlagen (S. ${card.seite})</button>` : ''}` // Buttons nach dem Aufdecken der Antwort
             : `<button class="btn" id="bs">Antwort zeigen (Leertaste)</button>`} 
-        </div>`; // Ende der Button-Reihe
+        </div>
+        ${this.queue.length > 1 ? `<div class="row">
+          <button class="btn" id="bv" title="Vorherige Frage (Pfeil links)">◀ Zurück</button>
+          <button class="btn" id="bw" title="Nächste Frage (Pfeil rechts)">Weiter ▶</button>
+          <select id="fsel" title="Frage auswählen">${this.queue.map((c, i) => `<option value="${i}"${i === 0 ? ' selected' : ''}>${i + 1}. ${this.esc(c.q.length > 70 ? c.q.slice(0, 70) + '…' : c.q)}</option>`).join('')}</select>
+        </div>` : ''}`; // Ende der Button-Reihe
     } // Ende der If-Else-Bedingung für die Karte
 
     this.$('#main').innerHTML = html; // Schreibt den generierten HTML-Inhalt in den Hauptbereich der App
@@ -161,6 +189,11 @@ handleAnswer(isCorrect) {
       this.buildQueue(); // Baut die Warteschlange für das neue Thema neu auf
       this.render(); // Rendert die App neu
     }; // Ende des onchange-Handlers
+    if (this.$('#bv')) { // Blättern und Auswählen (bewertet nichts)
+      this.$('#bv').onclick = () => this.blaettern(-1);
+      this.$('#bw').onclick = () => this.blaettern(1);
+      this.$('#fsel').onchange = e => this.waehle(parseInt(e.target.value, 10));
+    }
     if (this.$('#bs')) { // Prüft, ob der "Antwort zeigen"-Button im DOM existiert
       this.$('#bs').onclick = () => { // Registriert einen Klick-Handler für diesen Button
         this.shown = true; // Setzt den Status auf sichtbar
